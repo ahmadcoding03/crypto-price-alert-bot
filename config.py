@@ -1,0 +1,7 @@
+import os
+
+BOT_TOKEN = os.getenv("BOT_TOKEN", "YOUR_BOT_TOKEN_HERE")
+
+FREE_TIER_LIMIT = 3
+CHECK_INTERVAL_SECONDS = 60
+DB_PATH = "alerts.db"
