@@ -1,14 +1,13 @@
 import asyncio
 import signal
 import sys
-from telegram.ext import Application, CommandHandler, CallbackQueryHandler, PreCheckoutQueryHandler, MessageHandler, filters
+from telegram.ext import Application, CommandHandler
 from telegram import Bot
 
 import database as db
 from config import BOT_TOKEN
 from bot import start, help_cmd, add_alert, remove_alert, list_alerts
-from bot import subscribe, button_callback, portfolio, search_coin_cmd, top_cmd
-from bot import pre_checkout, successful_payment
+from bot import search_coin_cmd, top_cmd
 from scheduler import scheduler_loop
 
 def main():
@@ -26,13 +25,8 @@ def main():
     app.add_handler(CommandHandler("add", add_alert))
     app.add_handler(CommandHandler("remove", remove_alert))
     app.add_handler(CommandHandler("list", list_alerts))
-    app.add_handler(CommandHandler("subscribe", subscribe))
-    app.add_handler(CommandHandler("portfolio", portfolio))
     app.add_handler(CommandHandler("search", search_coin_cmd))
     app.add_handler(CommandHandler("top", top_cmd))
-    app.add_handler(CallbackQueryHandler(button_callback))
-    app.add_handler(PreCheckoutQueryHandler(pre_checkout))
-    app.add_handler(MessageHandler(filters.SUCCESSFUL_PAYMENT, successful_payment))
 
     loop = asyncio.new_event_loop()
     asyncio.set_event_loop(loop)

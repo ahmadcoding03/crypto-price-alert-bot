@@ -4,8 +4,7 @@ A Telegram bot that monitors cryptocurrency prices in real-time and sends instan
 
 ## Features
 
-- **Free Tier**: 3 alerts per user
-- **Paid Tier**: Unlimited alerts + portfolio tracking
+- Unlimited price alerts per user
 - Real-time price monitoring via CoinGecko API (free)
 - SQLite database (no setup required)
 - Background scheduler checks prices every 60 seconds
@@ -16,21 +15,12 @@ A Telegram bot that monitors cryptocurrency prices in real-time and sends instan
 | Command | Description |
 |---------|-------------|
 | `/start` | Welcome message + usage info |
-| `/add <coin> <price> <above|below>` | Add a price alert |
+| `/add <coin> <price> <above\|below>` | Add a price alert |
 | `/remove <id>` | Remove an alert by ID |
 | `/list` | List all your active alerts |
-| `/subscribe` | Upgrade to paid tier (unlimited alerts) |
-| `/portfolio <coins>` | Set portfolio (e.g. `bitcoin,ethereum,solana`) |
-| `/portfolio` | View portfolio values |
+| `/search <coin>` | Find a coin by name |
+| `/top` | Top 10 coins by market cap |
 | `/help` | Show help |
-
-## Pricing Model
-
-| Tier | Price | Features |
-|------|-------|----------|
-| Free | $0 | 3 alerts |
-| Basic | $5/mo | Unlimited alerts |
-| Pro | $15/mo | Unlimited alerts + portfolio tracking |
 
 ## Setup
 

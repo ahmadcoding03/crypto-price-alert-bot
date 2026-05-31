@@ -16,8 +16,6 @@ def init_db():
         CREATE TABLE IF NOT EXISTS users (
             user_id INTEGER PRIMARY KEY,
             username TEXT,
-            tier TEXT DEFAULT 'free',
-            subscribed_until TEXT,
             created_at TEXT DEFAULT CURRENT_TIMESTAMP
         )
     """)
@@ -34,14 +32,6 @@ def init_db():
             FOREIGN KEY (user_id) REFERENCES users(user_id)
         )
     """)
-    conn.execute("""
-        CREATE TABLE IF NOT EXISTS portfolios (
-            user_id INTEGER PRIMARY KEY,
-            coins TEXT NOT NULL,
-            updated_at TEXT DEFAULT CURRENT_TIMESTAMP,
-            FOREIGN KEY (user_id) REFERENCES users(user_id)
-        )
-    """)
     conn.commit()
 
 def ensure_user(user_id, username=None):
@@ -50,25 +40,13 @@ def ensure_user(user_id, username=None):
     user = cur.fetchone()
     if not user:
         conn.execute(
-            "INSERT INTO users (user_id, username, tier) VALUES (?, ?, 'free')",
+            "INSERT INTO users (user_id, username) VALUES (?, ?)",
             (user_id, username),
         )
         conn.commit()
-        return {"user_id": user_id, "username": username, "tier": "free"}
-    if username and user["username"] != username:
+    elif username and user["username"] != username:
         conn.execute("UPDATE users SET username = ? WHERE user_id = ?", (username, user_id))
         conn.commit()
-    return dict(user)
-
-def get_user(user_id):
-    conn = get_connection()
-    cur = conn.execute("SELECT * FROM users WHERE user_id = ?", (user_id,))
-    row = cur.fetchone()
-    return dict(row) if row else None
-
-def get_user_tier(user_id):
-    user = get_user(user_id)
-    return user["tier"] if user else "free"
 
 def add_alert(user_id, coin_id, coin_name, target_price, direction):
     conn = get_connection()
@@ -78,26 +56,12 @@ def add_alert(user_id, coin_id, coin_name, target_price, direction):
     )
     conn.commit()
 
-def get_active_alert_count(user_id):
+def get_user_alerts(user_id):
     conn = get_connection()
     cur = conn.execute(
-        "SELECT COUNT(*) as cnt FROM alerts WHERE user_id = ? AND is_active = 1",
+        "SELECT * FROM alerts WHERE user_id = ? AND is_active = 1 ORDER BY created_at DESC",
         (user_id,),
     )
-    return cur.fetchone()["cnt"]
-
-def get_user_alerts(user_id, active_only=True):
-    conn = get_connection()
-    if active_only:
-        cur = conn.execute(
-            "SELECT * FROM alerts WHERE user_id = ? AND is_active = 1 ORDER BY created_at DESC",
-            (user_id,),
-        )
-    else:
-        cur = conn.execute(
-            "SELECT * FROM alerts WHERE user_id = ? ORDER BY created_at DESC",
-            (user_id,),
-        )
     return [dict(r) for r in cur.fetchall()]
 
 def get_all_active_alerts():
@@ -121,26 +85,3 @@ def remove_alert(alert_id, user_id):
     conn.execute("DELETE FROM alerts WHERE id = ? AND user_id = ?", (alert_id, user_id))
     conn.commit()
     return conn.total_changes > 0
-
-def set_portfolio(user_id, coins_csv):
-    conn = get_connection()
-    conn.execute(
-        "INSERT INTO portfolios (user_id, coins, updated_at) VALUES (?, ?, CURRENT_TIMESTAMP) "
-        "ON CONFLICT(user_id) DO UPDATE SET coins = ?, updated_at = CURRENT_TIMESTAMP",
-        (user_id, coins_csv, coins_csv),
-    )
-    conn.commit()
-
-def get_portfolio(user_id):
-    conn = get_connection()
-    cur = conn.execute("SELECT * FROM portfolios WHERE user_id = ?", (user_id,))
-    row = cur.fetchone()
-    return dict(row) if row else None
-
-def set_subscription(user_id, tier, duration_days=30):
-    conn = get_connection()
-    conn.execute(
-        f"UPDATE users SET tier = ?, subscribed_until = datetime('now', '+{duration_days} days') WHERE user_id = ?",
-        (tier, user_id),
-    )
-    conn.commit()
