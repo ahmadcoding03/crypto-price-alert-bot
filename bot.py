@@ -1,8 +1,8 @@
-from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
+from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup, LabeledPrice
 from telegram.ext import ContextTypes
 import database as db
 import coingecko as cg
-from config import FREE_TIER_LIMIT
+from config import FREE_TIER_LIMIT, STRIPE_PROVIDER_TOKEN, SUBSCRIPTION_PLANS
 
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     user = update.effective_user
@@ -132,9 +132,25 @@ async def list_alerts(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text("\n".join(lines), parse_mode="Markdown")
 
 async def subscribe(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not STRIPE_PROVIDER_TOKEN:
+        keyboard = [
+            [InlineKeyboardButton("Basic - $5/mo (Unlimited Alerts)", callback_data="sub_basic")],
+            [InlineKeyboardButton("Pro - $15/mo (Alerts + Portfolio)", callback_data="sub_pro")],
+        ]
+        reply_markup = InlineKeyboardMarkup(keyboard)
+        await update.message.reply_text(
+            "**Choose a plan:**\n\n"
+            "🎯 **Basic** ($5/mo) — Unlimited price alerts\n"
+            "📊 **Pro** ($15/mo) — Unlimited alerts + portfolio tracking\n\n"
+            "_Set STRIPE_PROVIDER_TOKEN env var to enable real payments._",
+            parse_mode="Markdown",
+            reply_markup=reply_markup,
+        )
+        return
+
     keyboard = [
-        [InlineKeyboardButton("Basic - $5/mo (Unlimited Alerts)", callback_data="sub_basic")],
-        [InlineKeyboardButton("Pro - $15/mo (Alerts + Portfolio)", callback_data="sub_pro")],
+        [InlineKeyboardButton("Basic - $5/mo", callback_data="pay_basic")],
+        [InlineKeyboardButton("Pro - $15/mo", callback_data="pay_pro")],
     ]
     reply_markup = InlineKeyboardMarkup(keyboard)
     await update.message.reply_text(
@@ -145,17 +161,69 @@ async def subscribe(update: Update, context: ContextTypes.DEFAULT_TYPE):
         reply_markup=reply_markup,
     )
 
+async def invoice(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    query = update.callback_query
+    await query.answer()
+    user = query.from_user
+
+    plan_key = query.data.replace("pay_", "")
+    plan = SUBSCRIPTION_PLANS.get(plan_key)
+    if not plan:
+        await query.edit_message_text("❌ Unknown plan.")
+        return
+
+    prices = [LabeledPrice(plan["label"], plan["price"])]
+    payload = f"{user.id}:{plan_key}"
+
+    await context.bot.send_invoice(
+        chat_id=user.id,
+        title=plan["title"],
+        description=plan["description"],
+        payload=payload,
+        provider_token=STRIPE_PROVIDER_TOKEN,
+        currency="USD",
+        prices=prices,
+        start_parameter="subscribe",
+    )
+
+async def pre_checkout(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    query = update.pre_checkout_query
+    if query.invoice_payload:
+        await query.answer(ok=True)
+    else:
+        await query.answer(ok=False, error_message="Invalid invoice.")
+
+async def successful_payment(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    user = update.effective_user
+    payload = update.message.successful_payment.invoice_payload
+    _, plan_key = payload.split(":")
+
+    db.ensure_user(user.id, user.username)
+    db.set_subscription(user.id, plan_key)
+
+    plan_label = SUBSCRIPTION_PLANS[plan_key]["label"]
+    await update.message.reply_text(
+        f"✅ **Payment successful!**\n\n"
+        f"You're now on **{plan_label}** for 30 days.\n"
+        f"All features unlocked — enjoy! 🚀",
+        parse_mode="Markdown",
+    )
+
 async def button_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
     await query.answer()
     user = query.from_user
+
+    if query.data in ("pay_basic", "pay_pro"):
+        await invoice(update, context)
+        return
 
     if query.data == "sub_basic":
         db.ensure_user(user.id, user.username)
         db.set_subscription(user.id, "basic")
         await query.edit_message_text(
             "✅ You're now on **Basic** tier! Unlimited alerts enabled.\n\n"
-            "*In production, this would process payment via Stripe/PayPal.*",
+            "*Demo mode — set STRIPE_PROVIDER_TOKEN for real payments.*",
             parse_mode="Markdown",
         )
     elif query.data == "sub_pro":
@@ -163,7 +231,7 @@ async def button_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
         db.set_subscription(user.id, "pro")
         await query.edit_message_text(
             "✅ You're now on **Pro** tier! Unlimited alerts + portfolio tracking.\n\n"
-            "*In production, this would process payment via Stripe/PayPal.*",
+            "*Demo mode — set STRIPE_PROVIDER_TOKEN for real payments.*",
             parse_mode="Markdown",
         )
 

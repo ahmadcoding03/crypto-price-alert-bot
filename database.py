@@ -140,7 +140,7 @@ def get_portfolio(user_id):
 def set_subscription(user_id, tier, duration_days=30):
     conn = get_connection()
     conn.execute(
-        "UPDATE users SET tier = ?, subscribed_until = datetime('now', '+?' || ' days') WHERE user_id = ?",
-        (tier, duration_days, user_id),
+        f"UPDATE users SET tier = ?, subscribed_until = datetime('now', '+{duration_days} days') WHERE user_id = ?",
+        (tier, user_id),
     )
     conn.commit()

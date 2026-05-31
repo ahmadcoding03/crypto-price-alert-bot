@@ -1,18 +1,19 @@
 import asyncio
 import signal
 import sys
-from telegram.ext import Application, CommandHandler, CallbackQueryHandler
+from telegram.ext import Application, CommandHandler, CallbackQueryHandler, PreCheckoutQueryHandler, MessageHandler, filters
 from telegram import Bot
 
 import database as db
 from config import BOT_TOKEN
 from bot import start, help_cmd, add_alert, remove_alert, list_alerts
 from bot import subscribe, button_callback, portfolio, search_coin_cmd, top_cmd
+from bot import pre_checkout, successful_payment
 from scheduler import scheduler_loop
 
 def main():
     if BOT_TOKEN == "YOUR_BOT_TOKEN_HERE":
-        print("ERROR: Set your BOT_TOKEN in config.py")
+        print("ERROR: Set your BOT_TOKEN environment variable")
         print("Get one from @BotFather on Telegram")
         sys.exit(1)
 
@@ -30,6 +31,8 @@ def main():
     app.add_handler(CommandHandler("search", search_coin_cmd))
     app.add_handler(CommandHandler("top", top_cmd))
     app.add_handler(CallbackQueryHandler(button_callback))
+    app.add_handler(PreCheckoutQueryHandler(pre_checkout))
+    app.add_handler(MessageHandler(filters.SUCCESSFUL_PAYMENT, successful_payment))
 
     loop = asyncio.new_event_loop()
     asyncio.set_event_loop(loop)
